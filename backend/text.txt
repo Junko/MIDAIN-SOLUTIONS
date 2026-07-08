@@ -1,0 +1,154 @@
+-- ============================================================
+-- BASE DE DATOS: Sistema de Gestión de Expedientes Médicos
+-- Motor: MySQL 5.7+ / 8.0+
+-- Juego de caracteres: utf8mb4
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS midain_bdd
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE midain_bdd;
+
+-- ============================================================
+-- 1. Tabla: usuarios_sistema (sin FK hacia otras tablas)
+-- ============================================================
+CREATE TABLE `usuarios_sistema` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `nombre` VARCHAR(100) NOT NULL,
+  `correo` VARCHAR(100) NOT NULL,
+  `contrasena_hash` VARCHAR(255) NOT NULL,   -- antes 'password_hash'
+  `rol` ENUM('superadmin', 'admin', 'doctor') NOT NULL,
+  `especialidad` VARCHAR(100) DEFAULT NULL,
+  `fecha_registro` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_correo` (`correo`),
+  KEY `idx_correo` (`correo`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 2. Tabla: pacientes (solo DNI, nombre y apellido obligatorios)
+-- ============================================================
+CREATE TABLE `pacientes` (
+  `dni` VARCHAR(8) NOT NULL,
+  `nombre` VARCHAR(80) NOT NULL,
+  `apellido` VARCHAR(80) NOT NULL,
+  `fecha_nacimiento` DATE DEFAULT NULL,
+  `sexo` ENUM('Femenino', 'Masculino', 'Otros') DEFAULT NULL,
+  `telefono` VARCHAR(20) DEFAULT NULL,
+  `correo` VARCHAR(100) DEFAULT NULL,
+  `direccion` VARCHAR(255) DEFAULT NULL,
+  PRIMARY KEY (`dni`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 3. Tabla: expedientes_medicos (solo solicitud_nro obligatorio)
+--    Relación 1:1 con pacientes (ON DELETE CASCADE)
+-- ============================================================
+CREATE TABLE `expedientes_medicos` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `paciente_dni` VARCHAR(8) NOT NULL,        -- antes 'patient_dni'
+  `solicitud_nro` VARCHAR(30) NOT NULL,
+  `especialidad` VARCHAR(100) DEFAULT NULL,
+  `medico_tratante` VARCHAR(100) DEFAULT NULL,
+  `fecha_evaluacion` DATE DEFAULT NULL,
+  `diagnostico_paciente` TEXT DEFAULT NULL,
+  `procedimiento_quirurgico` TEXT DEFAULT NULL,
+  `fecha_cirugia` DATE DEFAULT NULL,
+  `ubicacion_fisica` VARCHAR(100) DEFAULT NULL,
+  `otras_obs_diagnostico` TEXT DEFAULT NULL,
+  `otras_obs_procedimiento` TEXT DEFAULT NULL,
+  `indice_pdf_activo` TINYINT NOT NULL DEFAULT 0,  -- antes 'active_pdf_index'
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_solicitud_nro` (`solicitud_nro`),
+  KEY `fk_expediente_paciente` (`paciente_dni`),
+  KEY `idx_expediente_filtro` (`especialidad`, `medico_tratante`),
+  CONSTRAINT `fk_expediente_paciente` FOREIGN KEY (`paciente_dni`)
+    REFERENCES `pacientes` (`dni`) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 4. Tabla: cartas_garantia (relación N:1 con expedientes_medicos)
+-- ============================================================
+CREATE TABLE `cartas_garantia` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `expediente_id` INT NOT NULL,              -- antes 'medical_record_id'
+  `nro_carta` VARCHAR(50) DEFAULT NULL,
+  `fecha_inicio` DATE DEFAULT NULL,
+  `fecha_vencimiento` DATE DEFAULT NULL,
+  `monto_aprobado` DECIMAL(10,2) DEFAULT NULL,
+  `tipo` ENUM('inicial', 'ampliacion') NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `fk_carta_expediente` (`expediente_id`),
+  CONSTRAINT `fk_carta_expediente` FOREIGN KEY (`expediente_id`)
+    REFERENCES `expedientes_medicos` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 5. Tabla: evaluaciones_postoperatorias (relación N:1 con expedientes_medicos)
+-- ============================================================
+CREATE TABLE `evaluaciones_postoperatorias` (   -- antes 'evaluaciones_postop'
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `expediente_id` INT NOT NULL,
+  `fecha` DATE DEFAULT NULL,
+  `hora` TIME DEFAULT NULL,
+  `comentarios` TEXT DEFAULT NULL,
+  `orden` TINYINT NOT NULL,   -- 1 o 2
+  PRIMARY KEY (`id`),
+  KEY `fk_evaluacion_expediente` (`expediente_id`),
+  CONSTRAINT `fk_evaluacion_expediente` FOREIGN KEY (`expediente_id`)
+    REFERENCES `expedientes_medicos` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 6. Tabla: facturas (relación 1:1 con expedientes_medicos)
+-- ============================================================
+CREATE TABLE `facturas` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `expediente_id` INT NOT NULL,              -- antes 'medical_record_id'
+  `fecha` DATE DEFAULT NULL,
+  `nro_factura` VARCHAR(50) DEFAULT NULL,
+  `monto_facturado` DECIMAL(10,2) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_factura_expediente` (`expediente_id`),
+  CONSTRAINT `fk_factura_expediente` FOREIGN KEY (`expediente_id`)
+    REFERENCES `expedientes_medicos` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 7. Tabla: documentos_pdf (N:1 con expedientes_medicos)
+--    Decide el tipo de `archivo_data` según tu arquitectura:
+--    - LONGTEXT para guardar Base64 (simple pero pesado)
+--    - VARCHAR(500) para guardar solo la ruta del archivo (recomendado)
+-- ============================================================
+CREATE TABLE `documentos_pdf` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `expediente_id` INT NOT NULL,              -- antes 'medical_record_id'
+  `archivo_nombre` VARCHAR(255) NOT NULL,
+  `archivo_data` LONGTEXT NOT NULL,   -- Cambiar a VARCHAR(500) si usas ruta
+  `orden` TINYINT NOT NULL,            -- 1 o 2
+  `fecha_subida` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `fk_documento_expediente` (`expediente_id`),
+  CONSTRAINT `fk_documento_expediente` FOREIGN KEY (`expediente_id`)
+    REFERENCES `expedientes_medicos` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- 8. Tabla: notificaciones (auditoría y control de lectura)
+-- ============================================================
+CREATE TABLE `notificaciones` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `usuario` VARCHAR(100) NOT NULL,
+  `accion` VARCHAR(255) NOT NULL,
+  `paciente` VARCHAR(150) NOT NULL,
+  `fecha` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `leido_por` JSON NOT NULL DEFAULT (JSON_ARRAY()),  -- Arreglo de IDs de usuarios
+  PRIMARY KEY (`id`),
+  KEY `idx_notificaciones_fecha` (`fecha`),
+  KEY `idx_notificaciones_paciente` (`paciente`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================
+-- FIN DEL SCRIPT
+-- ============================================================

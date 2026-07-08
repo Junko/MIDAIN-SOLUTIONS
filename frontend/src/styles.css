@@ -1,0 +1,186 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-border: #e2e8f0;
+  --color-input: #cbd5e1;
+  --color-ring: #0284c7;
+  --color-background: #ffffff;
+  --color-foreground: #000000;
+
+  --color-primary: #0284c7;
+  --color-primary-hover: #0369a1;
+  --color-primary-foreground: #ffffff;
+
+  --color-secondary: #f1f5f9;
+  --color-secondary-foreground: #000000;
+
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+
+  --color-muted: #f8fafc;
+  --color-muted-foreground: #475569;
+
+  --color-accent: #f1f5f9;
+  --color-accent-foreground: #000000;
+
+  --color-card: #ffffff;
+  --color-card-foreground: #000000;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-[#f4f6fa] text-black font-sans antialiased text-sm;
+    margin: 0;
+  }
+
+  /* High contrast text, but soft gray borders as requested */
+  input[type="text"], 
+  input[type="date"], 
+  input[type="time"], 
+  input[type="number"], 
+  input[type="email"], 
+  select, 
+  textarea {
+    color: #000000 !important;
+    border: 1px solid #cbd5e1 !important; /* soft professional gray border */
+    font-weight: 500;
+    background-color: #ffffff;
+  }
+
+  /* Focused states */
+  input:focus, select:focus, textarea:focus {
+    border-color: #0284c7 !important;
+    outline: none;
+    box-shadow: 0 0 0 1px #0284c7;
+  }
+
+  /* Disabled inputs: must remain visible and highly legible */
+  input:disabled, 
+  select:disabled, 
+  textarea:disabled {
+    background-color: #f1f5f9 !important; /* light gray background */
+    color: #334155 !important; /* dark enough to read easily */
+    border: 1px solid #cbd5e1 !important; /* soft border */
+    cursor: not-allowed;
+    opacity: 0.85;
+  }
+}
+
+/* Custom Scrollbar for Excel-like density */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Printable A4 Document Styles */
+.printable-a4 {
+  background: white;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm;
+  margin: 1.5rem auto;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  border: 1px solid #cbd5e1; /* soft border */
+  box-sizing: border-box;
+}
+
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  
+  /* Hide dashboard navigation elements during printing */
+  .no-print {
+    display: none !important;
+  }
+
+  .printable-a4 {
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Show only the printable container */
+  .print-container {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}
+
+/* High density Excel-like grid utilities with soft borders */
+.dense-table th {
+  padding: 6px 12px;
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 2px solid #94a3b8; /* slightly darker divider for header */
+  border-right: 1px solid #cbd5e1;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background-color: #f1f5f9; /* soft header */
+  color: #000000;
+}
+
+.dense-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid #cbd5e1; /* soft gridlines */
+  border-right: 1px solid #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8rem;
+  color: #000000;
+}
+
+.dense-table tr:hover td {
+  background-color: #f1f5f9; /* soft gray hover for comfort */
+}
+
+/* Slide down entry animation for Toast alerts */
+@keyframes slideDown {
+  from {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-down {
+  animation: slideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Ocultar botones predeterminados de revelación de contraseña y auto-completado del navegador para evitar colisiones de clics en Windows/Edge/Chrome */
+input::-ms-reveal, 
+input::-ms-clear {
+  display: none !important;
+}
+
+input::-webkit-credentials-auto-fill-button {
+  visibility: hidden !important;
+  pointer-events: none !important;
+  position: absolute !important;
+  right: 0 !important;
+}
+

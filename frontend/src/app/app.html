@@ -1,0 +1,41 @@
+<router-outlet></router-outlet>
+
+<!-- Global Toast Notification Overlay -->
+<div 
+  *ngIf="uiService.toast().visible" 
+  class="fixed top-6 left-1/2 -translate-x-1/2 z-[9999] max-w-sm w-full px-4 no-print"
+>
+  <div 
+    class="flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg border text-white font-semibold text-xs leading-normal animate-slide-down"
+    [class.bg-emerald-600]="uiService.toast().type === 'success'"
+    [class.border-emerald-700]="uiService.toast().type === 'success'"
+    [class.bg-rose-600]="uiService.toast().type === 'error'"
+    [class.border-rose-700]="uiService.toast().type === 'error'"
+    [class.bg-sky-600]="uiService.toast().type === 'info'"
+    [class.border-sky-700]="uiService.toast().type === 'info'"
+  >
+    <!-- Checkmark Icon (Success) -->
+    <svg *ngIf="uiService.toast().type === 'success'" class="h-5 w-5 text-white flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <!-- Cross/Warning Icon (Error) -->
+    <svg *ngIf="uiService.toast().type === 'error'" class="h-5 w-5 text-white flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+    <!-- Info Icon (Info) -->
+    <svg *ngIf="uiService.toast().type === 'info'" class="h-5 w-5 text-white flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+    </svg>
+
+    <span class="flex-1">{{ uiService.toast().message }}</span>
+  </div>
+</div>
+
+<!-- Global Full Screen Loading Overlay -->
+<div 
+  *ngIf="uiService.isLoading()" 
+  class="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-xs flex flex-col items-center justify-center gap-3 select-none no-print"
+>
+  <div class="h-10 w-10 border-4 border-slate-200 border-t-sky-600 rounded-full animate-spin"></div>
+  <span class="text-xs font-bold text-white tracking-wide">Procesando...</span>
+</div>
