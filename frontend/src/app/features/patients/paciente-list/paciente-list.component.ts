@@ -79,43 +79,43 @@ import * as XLSX from 'xlsx-js-style';
       <!-- Main High-Density DataGrid Table -->
       <div class="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="w-full border-collapse dense-table">
+          <table class="w-full border-collapse dense-table table-fixed">
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200">
-                <th class="w-24 text-slate-600 px-4 py-2 text-xs font-bold uppercase text-left">DNI</th>
-                <th class="w-56 text-slate-600 px-4 py-2 text-xs font-bold uppercase text-left">Paciente</th>
-                <th class="w-40 text-slate-600 px-4 py-2 text-xs font-bold uppercase text-left">Especialidad</th>
-                <th class="text-slate-600 px-4 py-2 text-xs font-bold uppercase text-left">Diagnóstico Principal</th>
-                <th class="w-32 text-slate-600 px-4 py-2 text-xs font-bold uppercase text-left">Fecha Cirugía</th>
-                <th class="w-48 text-slate-600 px-4 py-2 text-xs font-bold uppercase text-left">Médico Tratante</th>
-                <th class="w-36 text-slate-600 px-4 py-2 text-xs font-bold uppercase text-left">N° Solicitud</th>
-                <th class="w-32 text-center text-slate-600 px-4 py-2 text-xs font-bold uppercase">Acciones</th>
+                <th class="w-20 text-slate-700 px-4 py-2.5 text-xs font-bold uppercase text-left">DNI</th>
+                <th class="w-44 text-slate-700 px-4 py-2.5 text-xs font-bold uppercase text-left">Paciente</th>
+                <th class="w-32 text-slate-700 px-4 py-2.5 text-xs font-bold uppercase text-left">Especialidad</th>
+                <th class="text-slate-700 px-4 py-2.5 text-xs font-bold uppercase text-left">Diagnóstico Principal</th>
+                <th class="w-28 text-slate-700 px-4 py-2.5 text-xs font-bold uppercase text-left">Fecha Cirugía</th>
+                <th class="w-40 text-slate-700 px-4 py-2.5 text-xs font-bold uppercase text-left">Médico Tratante</th>
+                <th class="w-28 text-slate-700 px-4 py-2.5 text-xs font-bold uppercase text-left">N° Solicitud</th>
+                <th class="w-24 text-center text-slate-700 px-4 py-2.5 text-xs font-bold uppercase">Acciones</th>
               </tr>
             </thead>
             <tbody>
               <tr *ngFor="let p of paginatedPatients(); trackBy: trackByDni" class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                <td class="font-mono text-xs font-semibold text-slate-700 px-4 py-2.5">{{ p.dni }}</td>
-                <td class="font-medium text-slate-800 px-4 py-2.5 text-xs" [title]="p.nombre + ' ' + p.apellido">
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">{{ p.dni }}</td>
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5" [title]="p.nombre + ' ' + p.apellido">
                   {{ formatPatientName(p.nombre, p.apellido) }}
                 </td>
-                <td class="px-4 py-2.5">
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">
                   <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-100">
                     {{ p.expediente.especialidad }}
                   </span>
                 </td>
-                <td class="max-w-xs truncate text-slate-600 px-4 py-2.5 text-xs" [title]="p.expediente.diagnosticoPaciente">
+                <td class="max-w-xs truncate text-xs font-medium text-slate-800 px-4 py-2.5" [title]="p.expediente.diagnosticoPaciente">
                   {{ p.expediente.diagnosticoPaciente }}
                 </td>
-                <td class="px-4 py-2.5 text-xs">
-                  <span *ngIf="p.expediente.fechaCirugia; else noCirugia" class="font-mono text-slate-700">
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">
+                  <span *ngIf="p.expediente.fechaCirugia; else noCirugia">
                     {{ p.expediente.fechaCirugia | date:'dd/MM/yyyy':'UTC' }}
                   </span>
                   <ng-template #noCirugia>
                     <span class="text-slate-400 italic">No programada</span>
                   </ng-template>
                 </td>
-                <td class="text-slate-700 max-w-[150px] truncate px-4 py-2.5 text-xs" [title]="p.expediente.medicoTratante">{{ p.expediente.medicoTratante }}</td>
-                <td class="font-mono text-xs text-slate-500 px-4 py-2.5">{{ p.expediente.solicitudNro }}</td>
+                <td class="max-w-[150px] truncate text-xs font-medium text-slate-800 px-4 py-2.5" [title]="p.expediente.medicoTratante">{{ p.expediente.medicoTratante }}</td>
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">{{ p.expediente.solicitudNro }}</td>
                 <td class="text-center px-4 py-2.5">
                   <div class="flex items-center justify-center gap-1.5">
                     <!-- View medical record (Word/Print layout) -->

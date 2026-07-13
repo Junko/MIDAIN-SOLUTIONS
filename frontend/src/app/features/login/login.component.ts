@@ -66,7 +66,7 @@ import { NgIf } from '@angular/common';
                     type="email" 
                     required 
                     [(ngModel)]="email"
-                    placeholder="correo@hospital.com"
+                    placeholder="usuario@gmail.com"
                     class="w-full px-3 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all text-slate-900 font-medium"
                   />
                 </div>

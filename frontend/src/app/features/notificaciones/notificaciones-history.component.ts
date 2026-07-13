@@ -30,9 +30,10 @@ import { PacienteNotification } from '../../core/models/paciente.model';
       <div class="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden">
         
         <!-- Header Row -->
-        <div class="grid grid-cols-12 bg-slate-50 border-b border-slate-200 px-5 py-3 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+        <div class="grid grid-cols-12 gap-3 bg-slate-50 border-b border-slate-200 px-5 py-3 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
           <div class="col-span-3">Usuario Autor</div>
-          <div class="col-span-5">Acción Realizada</div>
+          <div class="col-span-1">Tipo de Acción</div>
+          <div class="col-span-4">Detalle de Acción</div>
           <div class="col-span-2">Paciente Afectado</div>
           <div class="col-span-2 text-right">Fecha y Hora</div>
         </div>
@@ -41,8 +42,8 @@ import { PacienteNotification } from '../../core/models/paciente.model';
         <div class="divide-y divide-slate-100">
           
           <div 
-            *ngFor="let n of filteredList()"
-            class="grid grid-cols-12 px-5 py-3.5 items-center hover:bg-slate-50/50 transition-colors text-xs text-slate-700"
+            *ngFor="let n of paginatedList()"
+            class="grid grid-cols-12 gap-3 px-5 py-3.5 items-center hover:bg-slate-50/50 transition-colors text-xs text-slate-700"
             [class.bg-sky-50\/20]="isNew(n)"
           >
             <!-- Author -->
@@ -55,12 +56,16 @@ import { PacienteNotification } from '../../core/models/paciente.model';
               <span class="truncate pr-2">{{ n.usuario }}</span>
             </div>
 
-            <!-- Action Description -->
-            <div class="col-span-5 pr-4 flex items-center gap-2">
+            <!-- Action Type -->
+            <div class="col-span-1 flex items-center">
               <span [class]="getActionBadgeClass(n.accion)" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider flex-shrink-0">
                 {{ getActionVerb(n.accion) }}
               </span>
-              <span class="truncate">{{ getActionDetail(n.accion) }}</span>
+            </div>
+
+            <!-- Action Detail (wrapping text, no truncation) -->
+            <div class="col-span-4 pr-4 text-slate-600 whitespace-normal break-words leading-relaxed font-medium">
+              {{ getActionDetail(n.accion) }}
             </div>
 
             <!-- Affected Patient -->
@@ -89,6 +94,34 @@ import { PacienteNotification } from '../../core/models/paciente.model';
 
         </div>
 
+        <!-- Pagination Controls -->
+        <div *ngIf="filteredList().length > 0" class="flex justify-between items-center bg-slate-50 border-t border-slate-200 px-6 py-3.5 text-xs select-none no-print">
+          <div class="text-slate-500 font-medium">
+            Mostrando <strong class="text-slate-700 font-bold">{{ getStartIndex() }}-{{ getEndIndex() }}</strong> de <strong class="text-slate-700 font-bold">{{ filteredList().length }}</strong> notificaciones
+          </div>
+          <div class="flex gap-2">
+            <button 
+              type="button"
+              (click)="prevPage()"
+              [disabled]="currentPage() === 1"
+              class="px-3 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Anterior
+            </button>
+            <span class="px-3 py-1.5 font-bold text-slate-800 flex items-center">
+              Página {{ currentPage() }} de {{ totalPages() }}
+            </span>
+            <button 
+              type="button"
+              (click)="nextPage()"
+              [disabled]="currentPage() === totalPages()"
+              class="px-3 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+
       </div>
 
     </div>
@@ -101,9 +134,47 @@ export class NotificacionesHistoryComponent implements OnInit {
   // Use the service's filtered notifications list directly
   readonly filteredList = this.notificationService.filteredNotifications;
 
+  // Pagination state signals
+  readonly currentPage = signal(1);
+  readonly pageSize = 10;
+
+  readonly totalPages = computed(() => {
+    return Math.ceil(this.filteredList().length / this.pageSize) || 1;
+  });
+
+  readonly paginatedList = computed(() => {
+    const list = this.filteredList();
+    const start = (this.currentPage() - 1) * this.pageSize;
+    const end = start + this.pageSize;
+    return list.slice(start, end);
+  });
+
   ngOnInit(): void {
     // Automatically mark all notifications as read when entering this page
     this.notificationService.markAllAsRead();
+  }
+
+  nextPage(): void {
+    if (this.currentPage() < this.totalPages()) {
+      this.currentPage.set(this.currentPage() + 1);
+    }
+  }
+
+  prevPage(): void {
+    if (this.currentPage() > 1) {
+      this.currentPage.set(this.currentPage() - 1);
+    }
+  }
+
+  getStartIndex(): number {
+    if (this.filteredList().length === 0) return 0;
+    return (this.currentPage() - 1) * this.pageSize + 1;
+  }
+
+  getEndIndex(): number {
+    const end = this.currentPage() * this.pageSize;
+    const total = this.filteredList().length;
+    return end > total ? total : end;
   }
 
   isNew(n: PacienteNotification): boolean {

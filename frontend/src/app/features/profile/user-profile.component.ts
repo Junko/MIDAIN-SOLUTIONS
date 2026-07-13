@@ -37,7 +37,7 @@ import { UiService } from '../../core/services/ui.service';
           <!-- Correo -->
           <div>
             <span class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Correo Electrónico</span>
-            <span class="text-slate-900 font-mono font-semibold text-xs block">{{ authService.currentUser()?.correo }}</span>
+            <span class="text-slate-900 font-semibold text-xs block">{{ authService.currentUser()?.correo }}</span>
           </div>
 
           <!-- Especialidad (only if doctor) -->

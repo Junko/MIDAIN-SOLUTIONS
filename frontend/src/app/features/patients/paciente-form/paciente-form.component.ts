@@ -1,6 +1,71 @@
 import { Component, inject, signal, computed, effect, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
+
+export const dateChronologyValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
+  const expediente = control as FormGroup;
+  if (!expediente) return null;
+
+  const fechaEvaluacion = expediente.get('fechaEvaluacion')?.value;
+  const fechaCirugia = expediente.get('fechaCirugia')?.value;
+
+  const cg1Inicio = expediente.get('cartaGarantia1.fechaInicio')?.value;
+  const cg1Vence = expediente.get('cartaGarantia1.fechaVencimiento')?.value;
+  const cg2Inicio = expediente.get('cartaGarantia2.fechaInicio')?.value;
+  const cg2Vence = expediente.get('cartaGarantia2.fechaVencimiento')?.value;
+
+  const ev1Fecha = expediente.get('evaluacionPostOp1.fecha')?.value;
+  const ev2Fecha = expediente.get('evaluacionPostOp2.fecha')?.value;
+
+  const errors: ValidationErrors = {};
+
+  const toDate = (dateStr: string) => {
+    if (!dateStr) return null;
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) return null;
+    return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  };
+
+  const dEval = toDate(fechaEvaluacion);
+  const dCirugia = toDate(fechaCirugia);
+  const dCg1Inicio = toDate(cg1Inicio);
+  const dCg1Vence = toDate(cg1Vence);
+  const dCg2Inicio = toDate(cg2Inicio);
+  const dCg2Vence = toDate(cg2Vence);
+  const dEv1 = toDate(ev1Fecha);
+  const dEv2 = toDate(ev2Fecha);
+
+  if (dEval && dCirugia && dEval > dCirugia) {
+    errors['fechaEvaluacionPosteriorCirugia'] = true;
+  }
+
+  if (dCg1Inicio && dCg1Vence && dCg1Inicio > dCg1Vence) {
+    errors['cg1InicioPosteriorVence'] = true;
+  }
+  if (dCg1Inicio && dCg2Inicio && dCg1Inicio > dCg2Inicio) {
+    errors['cg1InicioPosteriorCg2Inicio'] = true;
+  }
+  if (dCg1Vence && dCg2Vence && dCg1Vence > dCg2Vence) {
+    errors['cg1VencePosteriorCg2Vence'] = true;
+  }
+  if (dCg2Inicio && dCg2Vence && dCg2Inicio > dCg2Vence) {
+    errors['cg2InicioPosteriorVence'] = true;
+  }
+
+  if (dEv1 && dEv2 && dEv1 > dEv2) {
+    errors['ev1FechaPosteriorEv2Fecha'] = true;
+  }
+  if (dCirugia) {
+    if (dEv1 && dCirugia > dEv1) {
+      errors['cirugiaPosteriorEv1'] = true;
+    }
+    if (dEv2 && dCirugia > dEv2) {
+      errors['cirugiaPosteriorEv2'] = true;
+    }
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
+};
 import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { PacienteService } from '../../../core/services/paciente.service';
@@ -249,6 +314,9 @@ import { Paciente } from '../../../core/models/paciente.model';
                 formControlName="fechaEvaluacion"
                 class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900"
               />
+              <div *ngIf="form.get('expediente')?.hasError('fechaEvaluacionPosteriorCirugia')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                No puede ser posterior a la fecha de cirugía.
+              </div>
             </div>
             <div class="hidden md:block md:col-span-3"></div>
 
@@ -312,6 +380,9 @@ import { Paciente } from '../../../core/models/paciente.model';
                 formControlName="fechaCirugia"
                 class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900"
               />
+              <div *ngIf="form.get('expediente')?.hasError('fechaEvaluacionPosteriorCirugia')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                No puede ser anterior a la fecha de evaluación.
+              </div>
             </div>
             <div class="md:col-span-3">
               <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
@@ -333,8 +404,9 @@ import { Paciente } from '../../../core/models/paciente.model';
             </span>
             <button 
               type="button" 
+              [disabled]="form.get('expediente')?.hasError('fechaEvaluacionPosteriorCirugia')"
               (click)="triggerSaveSection('expediente')"
-              class="px-3.5 py-1.5 bg-[#0c406b] hover:bg-[#082849] text-white rounded text-xs font-bold uppercase cursor-pointer transition-colors"
+              class="px-3.5 py-1.5 bg-[#0c406b] hover:bg-[#082849] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded text-xs font-bold uppercase cursor-pointer transition-colors"
             >
               Guardar Datos Expediente
             </button>
@@ -569,10 +641,22 @@ import { Paciente } from '../../../core/models/paciente.model';
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Fecha Inicio</label>
                   <input type="date" formControlName="fechaInicio" class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900 border border-slate-300" />
+                  <div *ngIf="form.get('expediente')?.hasError('cg1InicioPosteriorVence')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser posterior a la fecha de vencimiento.
+                  </div>
+                  <div *ngIf="form.get('expediente')?.hasError('cg1InicioPosteriorCg2Inicio')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser posterior a la fecha de inicio de la ampliación.
+                  </div>
                 </div>
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Fecha Vencimiento</label>
                   <input type="date" formControlName="fechaVencimiento" class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900 border border-slate-300" />
+                  <div *ngIf="form.get('expediente')?.hasError('cg1InicioPosteriorVence')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser anterior a la fecha de inicio.
+                  </div>
+                  <div *ngIf="form.get('expediente')?.hasError('cg1VencePosteriorCg2Vence')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser posterior al vencimiento de la ampliación.
+                  </div>
                 </div>
                 <div class="col-span-2">
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Monto Aprobado (Soles.Céntimos - usar ".")</label>
@@ -600,10 +684,22 @@ import { Paciente } from '../../../core/models/paciente.model';
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Fecha Inicio</label>
                   <input type="date" formControlName="fechaInicio" class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900 border border-slate-300" />
+                  <div *ngIf="form.get('expediente')?.hasError('cg2InicioPosteriorVence')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser posterior a la fecha de vencimiento.
+                  </div>
+                  <div *ngIf="form.get('expediente')?.hasError('cg1InicioPosteriorCg2Inicio')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser anterior a la fecha de inicio de la carta inicial.
+                  </div>
                 </div>
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Fecha Vencimiento</label>
                   <input type="date" formControlName="fechaVencimiento" class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900 border border-slate-300" />
+                  <div *ngIf="form.get('expediente')?.hasError('cg2InicioPosteriorVence')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser anterior a la fecha de inicio.
+                  </div>
+                  <div *ngIf="form.get('expediente')?.hasError('cg1VencePosteriorCg2Vence')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser anterior al vencimiento de la carta inicial.
+                  </div>
                 </div>
                 <div class="col-span-2">
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Monto Aprobado (Soles.Céntimos - usar ".")</label>
@@ -629,8 +725,9 @@ import { Paciente } from '../../../core/models/paciente.model';
             <button 
               *ngIf="!authService.isDoctor()"
               type="button" 
+              [disabled]="form.get('expediente')?.hasError('cg1InicioPosteriorVence') || form.get('expediente')?.hasError('cg1InicioPosteriorCg2Inicio') || form.get('expediente')?.hasError('cg1VencePosteriorCg2Vence') || form.get('expediente')?.hasError('cg2InicioPosteriorVence')"
               (click)="triggerSaveSection('garantias')"
-              class="px-3.5 py-1.5 bg-[#0c406b] hover:bg-[#082849] text-white rounded text-xs font-bold uppercase cursor-pointer transition-colors"
+              class="px-3.5 py-1.5 bg-[#0c406b] hover:bg-[#082849] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded text-xs font-bold uppercase cursor-pointer transition-colors"
             >
               Guardar Garantías
             </button>
@@ -651,15 +748,27 @@ import { Paciente } from '../../../core/models/paciente.model';
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Fecha</label>
                   <input type="date" formControlName="fecha" class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900 border border-slate-300" />
+                  <div *ngIf="form.get('expediente')?.hasError('ev1FechaPosteriorEv2Fecha')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser posterior a la segunda evaluación.
+                  </div>
+                  <div *ngIf="form.get('expediente')?.hasError('cirugiaPosteriorEv1')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser anterior a la cirugía.
+                  </div>
                 </div>
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Hora</label>
-                  <select formControlName="hora" class="w-full px-2 py-1.5 rounded-md text-xs text-slate-900 font-medium border border-slate-300">
-                    <option value="">Seleccione hora...</option>
-                    <option *ngFor="let slot of getTimeSlotsForControl('expediente.evaluacionPostOp1.hora')" [value]="slot.value">
-                      {{ slot.label }}
-                    </option>
-                  </select>
+                  <div class="flex gap-2">
+                    <select formControlName="hora12" class="flex-1 px-1.5 py-1.5 rounded-md text-[11px] text-slate-900 font-medium border border-slate-300">
+                      <option value="">Hora...</option>
+                      <option *ngFor="let h of getTimeSlots12ForControl('expediente.evaluacionPostOp1.hora12')" [value]="h">
+                        {{ h }}
+                      </option>
+                    </select>
+                    <select formControlName="periodo" class="w-16 px-1.5 py-1.5 rounded-md text-[11px] text-slate-900 font-medium border border-slate-300">
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="col-span-2">
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Detalles / Evolución</label>
@@ -675,15 +784,27 @@ import { Paciente } from '../../../core/models/paciente.model';
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Fecha</label>
                   <input type="date" formControlName="fecha" class="w-full px-3 py-1.5 rounded-md text-xs text-slate-900 border border-slate-300" />
+                  <div *ngIf="form.get('expediente')?.hasError('ev1FechaPosteriorEv2Fecha')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser anterior a la primera evaluación.
+                  </div>
+                  <div *ngIf="form.get('expediente')?.hasError('cirugiaPosteriorEv2')" class="text-rose-600 text-[10px] font-semibold mt-1">
+                    No puede ser anterior a la cirugía.
+                  </div>
                 </div>
                 <div>
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Hora</label>
-                  <select formControlName="hora" class="w-full px-2 py-1.5 rounded-md text-xs text-slate-900 font-medium border border-slate-300">
-                    <option value="">Seleccione hora...</option>
-                    <option *ngFor="let slot of getTimeSlotsForControl('expediente.evaluacionPostOp2.hora')" [value]="slot.value">
-                      {{ slot.label }}
-                    </option>
-                  </select>
+                  <div class="flex gap-2">
+                    <select formControlName="hora12" class="flex-1 px-1.5 py-1.5 rounded-md text-[11px] text-slate-900 font-medium border border-slate-300">
+                      <option value="">Hora...</option>
+                      <option *ngFor="let h of getTimeSlots12ForControl('expediente.evaluacionPostOp2.hora12')" [value]="h">
+                        {{ h }}
+                      </option>
+                    </select>
+                    <select formControlName="periodo" class="w-16 px-1.5 py-1.5 rounded-md text-[11px] text-slate-900 font-medium border border-slate-300">
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="col-span-2">
                   <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Detalles / Evolución</label>
@@ -700,8 +821,9 @@ import { Paciente } from '../../../core/models/paciente.model';
             </span>
             <button 
               type="button" 
+              [disabled]="form.get('expediente')?.hasError('ev1FechaPosteriorEv2Fecha') || form.get('expediente')?.hasError('cirugiaPosteriorEv1') || form.get('expediente')?.hasError('cirugiaPosteriorEv2')"
               (click)="triggerSaveSection('evaluaciones')"
-              class="px-3.5 py-1.5 bg-[#0c406b] hover:bg-[#082849] text-white rounded text-xs font-bold uppercase cursor-pointer transition-colors"
+              class="px-3.5 py-1.5 bg-[#0c406b] hover:bg-[#082849] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed text-white rounded text-xs font-bold uppercase cursor-pointer transition-colors"
             >
               Guardar Evaluaciones
             </button>
@@ -979,45 +1101,81 @@ export class PacienteFormComponent implements OnInit {
   // Section saving feedback state
   savedSections = signal<Record<string, boolean>>({});
 
-  readonly timeSlots = this.generateTimeSlots();
+  readonly timeSlots12 = this.generateTimeSlots12();
 
-  private generateTimeSlots(): { value: string; label: string }[] {
-    const slots: { value: string; label: string }[] = [];
-    for (let h = 0; h < 24; h++) {
-      for (const m of ['00', '30']) {
-        const hourStr = String(h).padStart(2, '0');
-        const value = `${hourStr}:${m}`;
-        const period = h >= 12 ? 'PM' : 'AM';
-        let displayHour = h % 12;
-        if (displayHour === 0) displayHour = 12;
-        const displayHourStr = String(displayHour).padStart(2, '0');
-        const label = `${displayHourStr}:${m} ${period}`;
-        slots.push({ value, label });
-      }
+  private generateTimeSlots12(): string[] {
+    const slots: string[] = [];
+    for (let h = 1; h <= 12; h++) {
+      const hStr = String(h).padStart(2, '0');
+      slots.push(`${hStr}:00`);
+      slots.push(`${hStr}:30`);
     }
     return slots;
   }
 
-  getTimeSlotsForControl(controlPath: string): { value: string; label: string }[] {
+  getTimeSlots12ForControl(controlPath: string): string[] {
     const currentVal = this.form?.get(controlPath)?.value;
-    const slots = [...this.timeSlots];
-    if (currentVal && !slots.some(s => s.value === currentVal)) {
-      const parts = currentVal.split(':');
-      if (parts.length >= 2) {
-        const h = parseInt(parts[0], 10);
-        const m = parts[1];
-        if (!isNaN(h)) {
-          const period = h >= 12 ? 'PM' : 'AM';
-          let displayHour = h % 12;
-          if (displayHour === 0) displayHour = 12;
-          const displayHourStr = String(displayHour).padStart(2, '0');
-          const label = `${displayHourStr}:${m} ${period}`;
-          slots.push({ value: currentVal, label });
-          slots.sort((a, b) => a.value.localeCompare(b.value));
-        }
-      }
+    const slots = [...this.timeSlots12];
+    if (currentVal && !slots.includes(currentVal)) {
+      slots.push(currentVal);
+      slots.sort();
     }
     return slots;
+  }
+
+  private parse24To12(time24: string | null | undefined): { hora12: string; periodo: string } {
+    if (!time24) return { hora12: '', periodo: 'AM' };
+    const parts = time24.split(':');
+    if (parts.length < 2) return { hora12: '', periodo: 'AM' };
+    let h = parseInt(parts[0], 10);
+    const m = parts[1];
+    if (isNaN(h)) return { hora12: '', periodo: 'AM' };
+    
+    const periodo = h >= 12 ? 'PM' : 'AM';
+    let h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    const hora12 = `${String(h12).padStart(2, '0')}:${m}`;
+    return { hora12, periodo };
+  }
+
+  private combineTo24(hora12: string | null | undefined, periodo: string | null | undefined): string {
+    if (!hora12) return '';
+    const parts = hora12.split(':');
+    if (parts.length < 2) return '';
+    let h = parseInt(parts[0], 10);
+    const m = parts[1];
+    if (isNaN(h)) return '';
+
+    const isPm = periodo === 'PM';
+    if (isPm) {
+      if (h < 12) h += 12;
+    } else {
+      if (h === 12) h = 0;
+    }
+    return `${String(h).padStart(2, '0')}:${m}:00`;
+  }
+
+  private setupTimeSplitSync(groupPath: string): void {
+    const group = this.form.get(groupPath) as FormGroup;
+    if (!group) return;
+
+    const hora12Ctrl = group.get('hora12');
+    const periodoCtrl = group.get('periodo');
+    const horaCtrl = group.get('hora');
+
+    const updateHora = () => {
+      const h12 = hora12Ctrl?.value;
+      const per = periodoCtrl?.value;
+      if (h12) {
+        const h24 = this.combineTo24(h12, per);
+        horaCtrl?.setValue(h24, { emitEvent: false });
+      } else {
+        horaCtrl?.setValue('', { emitEvent: false });
+      }
+    };
+
+    hora12Ctrl?.valueChanges.subscribe(() => updateHora());
+    periodoCtrl?.valueChanges.subscribe(() => updateHora());
   }
 
   // IFrame visualization data URL
@@ -1070,6 +1228,8 @@ export class PacienteFormComponent implements OnInit {
     this.initForm();
     this.setupAgeCalculation();
     this.setupSpecialtyDoctorLogic();
+    this.setupTimeSplitSync('expediente.evaluacionPostOp1');
+    this.setupTimeSplitSync('expediente.evaluacionPostOp2');
 
     const dniParam = this.activeRoute.snapshot.paramMap.get('dni');
     if (dniParam) {
@@ -1136,11 +1296,15 @@ export class PacienteFormComponent implements OnInit {
         evaluacionPostOp1: this.fb.group({
           fecha: [''],
           hora: [''],
+          hora12: [''],
+          periodo: ['AM'],
           comentarios: ['']
         }),
         evaluacionPostOp2: this.fb.group({
           fecha: [''],
           hora: [''],
+          hora12: [''],
+          periodo: ['AM'],
           comentarios: ['']
         }),
         
@@ -1149,7 +1313,7 @@ export class PacienteFormComponent implements OnInit {
           nroFactura: [''],
           montoFacturado: [null, [Validators.pattern(/^[0-9,]+(\.[0-9]{1,2})?$/)]]
         })
-      })
+      }, { validators: [dateChronologyValidator] })
     });
   }
 
@@ -1237,6 +1401,14 @@ export class PacienteFormComponent implements OnInit {
       if (data.expediente.factura) {
         data.expediente.factura.montoFacturado = this.cleanCommaPrice(data.expediente.factura.montoFacturado);
       }
+      if (data.expediente.evaluacionPostOp1) {
+        delete data.expediente.evaluacionPostOp1.hora12;
+        delete data.expediente.evaluacionPostOp1.periodo;
+      }
+      if (data.expediente.evaluacionPostOp2) {
+        delete data.expediente.evaluacionPostOp2.hora12;
+        delete data.expediente.evaluacionPostOp2.periodo;
+      }
     }
   }
 
@@ -1255,6 +1427,17 @@ export class PacienteFormComponent implements OnInit {
     }
 
     this.form.patchValue(patched);
+
+    // Initialise auxiliary split time controls
+    const ev1Hora = patched.expediente?.evaluacionPostOp1?.hora;
+    const ev1Split = this.parse24To12(ev1Hora);
+    this.form.get('expediente.evaluacionPostOp1.hora12')?.setValue(ev1Split.hora12, { emitEvent: false });
+    this.form.get('expediente.evaluacionPostOp1.periodo')?.setValue(ev1Split.periodo, { emitEvent: false });
+
+    const ev2Hora = patched.expediente?.evaluacionPostOp2?.hora;
+    const ev2Split = this.parse24To12(ev2Hora);
+    this.form.get('expediente.evaluacionPostOp2.hora12')?.setValue(ev2Split.hora12, { emitEvent: false });
+    this.form.get('expediente.evaluacionPostOp2.periodo')?.setValue(ev2Split.periodo, { emitEvent: false });
     
     const spec = p.expediente.especialidad;
     if (spec) {
@@ -1331,10 +1514,14 @@ export class PacienteFormComponent implements OnInit {
       if (fechaPost1 && this.isDateInPast(fechaPost1)) {
         this.form.get('expediente.evaluacionPostOp1.fecha')?.disable();
         this.form.get('expediente.evaluacionPostOp1.hora')?.disable();
+        this.form.get('expediente.evaluacionPostOp1.hora12')?.disable();
+        this.form.get('expediente.evaluacionPostOp1.periodo')?.disable();
         this.form.get('expediente.evaluacionPostOp1.comentarios')?.disable();
       } else {
         this.form.get('expediente.evaluacionPostOp1.fecha')?.enable();
         this.form.get('expediente.evaluacionPostOp1.hora')?.enable();
+        this.form.get('expediente.evaluacionPostOp1.hora12')?.enable();
+        this.form.get('expediente.evaluacionPostOp1.periodo')?.enable();
         this.form.get('expediente.evaluacionPostOp1.comentarios')?.enable();
       }
 
@@ -1343,10 +1530,14 @@ export class PacienteFormComponent implements OnInit {
       if (fechaPost2 && this.isDateInPast(fechaPost2)) {
         this.form.get('expediente.evaluacionPostOp2.fecha')?.disable();
         this.form.get('expediente.evaluacionPostOp2.hora')?.disable();
+        this.form.get('expediente.evaluacionPostOp2.hora12')?.disable();
+        this.form.get('expediente.evaluacionPostOp2.periodo')?.disable();
         this.form.get('expediente.evaluacionPostOp2.comentarios')?.disable();
       } else {
         this.form.get('expediente.evaluacionPostOp2.fecha')?.enable();
         this.form.get('expediente.evaluacionPostOp2.hora')?.enable();
+        this.form.get('expediente.evaluacionPostOp2.hora12')?.enable();
+        this.form.get('expediente.evaluacionPostOp2.periodo')?.enable();
         this.form.get('expediente.evaluacionPostOp2.comentarios')?.enable();
       }
     } else {
@@ -1356,9 +1547,13 @@ export class PacienteFormComponent implements OnInit {
       this.form.get('expediente.fechaEvaluacion')?.enable();
       this.form.get('expediente.evaluacionPostOp1.fecha')?.enable();
       this.form.get('expediente.evaluacionPostOp1.hora')?.enable();
+      this.form.get('expediente.evaluacionPostOp1.hora12')?.enable();
+      this.form.get('expediente.evaluacionPostOp1.periodo')?.enable();
       this.form.get('expediente.evaluacionPostOp1.comentarios')?.enable();
       this.form.get('expediente.evaluacionPostOp2.fecha')?.enable();
       this.form.get('expediente.evaluacionPostOp2.hora')?.enable();
+      this.form.get('expediente.evaluacionPostOp2.hora12')?.enable();
+      this.form.get('expediente.evaluacionPostOp2.periodo')?.enable();
       this.form.get('expediente.evaluacionPostOp2.comentarios')?.enable();
     }
   }

@@ -22,3 +22,15 @@ export const authGuard: CanActivateFn = (route, state) => {
 
   return true;
 };
+
+export const guestGuard: CanActivateFn = (route, state) => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+
+  // If authenticated, redirect to dashboard instead of showing login
+  if (authService.currentUser()) {
+    return router.createUrlTree(['/dashboard/paciente']);
+  }
+
+  return true;
+};

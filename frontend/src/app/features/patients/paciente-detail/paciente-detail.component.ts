@@ -204,7 +204,7 @@ import { Paciente } from '../../../core/models/paciente.model';
               <div class="flex justify-between items-center border-b border-slate-200 pb-1">
                 <span class="font-bold text-slate-800">Primera Evaluación</span>
                 <span class="text-[10px] text-slate-600 font-mono font-bold" *ngIf="p.expediente.evaluacionPostOp1.fecha">
-                  {{ p.expediente.evaluacionPostOp1.fecha | date:'dd/MM/yyyy':'UTC' }} - {{ p.expediente.evaluacionPostOp1.hora }}
+                  {{ p.expediente.evaluacionPostOp1.fecha | date:'dd/MM/yyyy':'UTC' }} - {{ formatTime12(p.expediente.evaluacionPostOp1.hora) }}
                 </span>
               </div>
               <p class="text-black pt-1 text-[11px] leading-relaxed italic whitespace-pre-wrap font-medium">
@@ -217,7 +217,7 @@ import { Paciente } from '../../../core/models/paciente.model';
               <div class="flex justify-between items-center border-b border-slate-200 pb-1">
                 <span class="font-bold text-slate-800">Segunda Evaluación</span>
                 <span class="text-[10px] text-slate-600 font-mono font-bold" *ngIf="p.expediente.evaluacionPostOp2.fecha">
-                  {{ p.expediente.evaluacionPostOp2.fecha | date:'dd/MM/yyyy':'UTC' }} - {{ p.expediente.evaluacionPostOp2.hora }}
+                  {{ p.expediente.evaluacionPostOp2.fecha | date:'dd/MM/yyyy':'UTC' }} - {{ formatTime12(p.expediente.evaluacionPostOp2.hora) }}
                 </span>
               </div>
               <p class="text-black pt-1 text-[11px] leading-relaxed italic whitespace-pre-wrap font-medium">
@@ -472,14 +472,14 @@ export class PacienteDetailComponent implements OnInit {
           <tr>
             <td valign="top" style="width: 50%;">
               ${p.expediente.evaluacionPostOp1.fecha ? `
-                <b>Fecha/Hora:</b> ${p.expediente.evaluacionPostOp1.fecha} ${p.expediente.evaluacionPostOp1.hora}<br/>
+                <b>Fecha/Hora:</b> ${p.expediente.evaluacionPostOp1.fecha} ${this.formatTime12(p.expediente.evaluacionPostOp1.hora)}<br/>
                 <b>Observaciones:</b><br/>
                 <i style="color:#334155;">${p.expediente.evaluacionPostOp1.comentarios || 'Sin observaciones.'}</i>
               ` : '<span style="color:#64748b; font-style:italic;">Sin registro</span>'}
             </td>
             <td valign="top" style="width: 50%;">
               ${p.expediente.evaluacionPostOp2.fecha ? `
-                <b>Fecha/Hora:</b> ${p.expediente.evaluacionPostOp2.fecha} ${p.expediente.evaluacionPostOp2.hora}<br/>
+                <b>Fecha/Hora:</b> ${p.expediente.evaluacionPostOp2.fecha} ${this.formatTime12(p.expediente.evaluacionPostOp2.hora)}<br/>
                 <b>Observaciones:</b><br/>
                 <i style="color:#334155;">${p.expediente.evaluacionPostOp2.comentarios || 'Sin observaciones.'}</i>
               ` : '<span style="color:#64748b; font-style:italic;">Sin registro</span>'}
@@ -522,5 +522,19 @@ export class PacienteDetailComponent implements OnInit {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  }
+
+  formatTime12(time24: string | null | undefined): string {
+    if (!time24) return '';
+    const parts = time24.split(':');
+    if (parts.length < 2) return time24;
+    let h = parseInt(parts[0], 10);
+    const m = parts[1];
+    if (isNaN(h)) return time24;
+    
+    const period = h >= 12 ? 'PM' : 'AM';
+    let h12 = h % 12;
+    if (h12 === 0) h12 = 12;
+    return `${String(h12).padStart(2, '0')}:${m} ${period}`;
   }
 }

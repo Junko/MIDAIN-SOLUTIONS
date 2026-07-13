@@ -143,7 +143,7 @@ import { Router } from '@angular/router';
               </div>
               <div class="leading-tight">
                 <h4 class="font-bold text-sm text-slate-900">{{ authService.currentUser()?.nombre }}</h4>
-                <p class="text-[11px] text-slate-500 font-mono mt-0.5">{{ authService.currentUser()?.correo }}</p>
+                <p class="text-[11px] text-slate-500 font-medium mt-0.5">{{ authService.currentUser()?.correo }}</p>
               </div>
               <div>
                 <span [class]="getRoleBadgeClass(authService.currentUser()?.rol)">

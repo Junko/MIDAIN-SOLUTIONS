@@ -1,6 +1,6 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
 import { PacienteService } from '../../core/services/paciente.service';
 import { SystemUser } from '../../core/models/paciente.model';
@@ -9,17 +9,17 @@ import { UiService } from '../../core/services/ui.service';
 @Component({
   selector: 'app-user-management',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule],
   template: `
     <div class="space-y-6 font-sans relative pb-16">
       <!-- Header (List View) -->
-      <div *ngIf="currentView() === 'list'" class="flex justify-between items-center border-b border-slate-200 pb-4 no-print">
+      <div *ngIf="currentView() === 'list'" class="flex justify-between items-center no-print">
         <div>
           <h1 class="text-xl font-bold text-slate-900 tracking-tight">Gestión de Usuarios del Sistema</h1>
         </div>
         <button 
           (click)="showCreateForm()"
-          class="px-4 py-2 bg-[#0c406b] hover:bg-[#082849] text-white rounded-md text-xs font-bold uppercase cursor-pointer transition-colors shadow-xs flex items-center gap-1.5 border-0"
+          class="flex items-center gap-2 px-3 py-1.5 bg-[#0c406b] hover:bg-[#082849] border-0 rounded-md text-xs font-bold uppercase text-white transition-colors shadow-xs cursor-pointer"
         >
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -29,7 +29,7 @@ import { UiService } from '../../core/services/ui.service';
       </div>
 
       <!-- Header (Form View) -->
-      <div *ngIf="currentView() === 'form'" class="flex justify-between items-center border-b border-slate-200 pb-4 no-print">
+      <div *ngIf="currentView() === 'form'" class="flex justify-between items-center no-print">
         <div>
           <h1 class="text-xl font-bold text-slate-900 tracking-tight">
             {{ isEditMode() ? 'Edición de Usuario' : 'Registro de Nuevo Usuario' }}
@@ -46,43 +46,66 @@ import { UiService } from '../../core/services/ui.service';
         </button>
       </div>
 
+      <!-- Filter Controls Card -->
+      <div *ngIf="currentView() === 'list'" class="bg-white border border-slate-200 rounded-lg p-4 shadow-xs space-y-4 no-print">
+        <div class="max-w-md">
+          <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+            Búsqueda (Nombre, Correo, Especialidad o Rol)
+          </label>
+          <input 
+            type="text" 
+            [ngModel]="searchFilter()"
+            (ngModelChange)="onSearchChange($event)"
+            placeholder="Buscar por nombre, correo, especialidad o rol..."
+            class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-md text-xs focus:bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 transition-all text-slate-800 font-medium"
+          />
+        </div>
+
+        <!-- Filter Helpers -->
+        <div class="flex justify-between items-center border-t border-slate-100 pt-3">
+          <span class="text-xs text-slate-500 font-medium">
+            Se encontraron <strong class="text-slate-700 font-bold">{{ filteredUsers().length }}</strong> usuarios.
+          </span>
+          <button 
+            *ngIf="searchFilter()"
+            (click)="clearFilters()"
+            class="text-xs text-sky-600 hover:text-sky-700 font-bold flex items-center gap-1 cursor-pointer border-0 bg-transparent"
+          >
+            Limpiar Filtros
+          </button>
+        </div>
+      </div>
+
       <!-- LIST VIEW -->
       <div *ngIf="currentView() === 'list'" class="bg-white border border-slate-200 rounded-lg shadow-xs overflow-hidden flex flex-col">
-        <div class="p-4 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-[#0c406b]">Usuarios Registrados</h2>
-          <span class="text-[10px] bg-slate-100 border border-slate-300 text-slate-600 px-2 py-0.5 rounded font-bold">
-            Total: {{ totalUsersCount() }}
-          </span>
-        </div>
-        
         <div class="overflow-x-auto">
           <table class="w-full border-collapse dense-table">
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200">
-                <th class="text-slate-600 text-left px-4 py-2 text-xs font-bold uppercase">Nombre</th>
-                <th class="text-slate-600 text-left px-4 py-2 text-xs font-bold uppercase">Correo Electrónico</th>
-                <th class="w-32 text-slate-600 text-left px-4 py-2 text-xs font-bold uppercase">Rol</th>
-                <th class="w-48 text-slate-600 text-left px-4 py-2 text-xs font-bold uppercase">Especialidad</th>
-                <th class="w-32 text-slate-600 text-left px-4 py-2 text-xs font-bold uppercase">F. Registro</th>
-                <th class="w-24 text-center px-4 py-2 text-xs font-bold uppercase">Acciones</th>
+                <th class="text-slate-700 text-left px-4 py-2.5 text-xs font-bold uppercase">Nombre</th>
+                <th class="text-slate-700 text-left px-4 py-2.5 text-xs font-bold uppercase">Correo Electrónico</th>
+                <th class="w-32 text-slate-700 text-left px-4 py-2.5 text-xs font-bold uppercase">Rol</th>
+                <th class="w-48 text-slate-700 text-left px-4 py-2.5 text-xs font-bold uppercase">Especialidad</th>
+                <th class="w-32 text-slate-700 text-left px-4 py-2.5 text-xs font-bold uppercase">F. Registro</th>
+                <th class="w-24 text-center px-4 py-2.5 text-xs font-bold uppercase">Acciones</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let u of users()" class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                <td class="font-medium text-slate-800 px-4 py-2.5 text-xs">{{ u.nombre }}</td>
-                <td class="font-mono text-xs text-slate-600 px-4 py-2.5">{{ u.correo }}</td>
-                <td class="px-4 py-2.5">
+              <tr *ngFor="let u of paginatedUsers()" class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">{{ u.nombre }}</td>
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">{{ u.correo }}</td>
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">
                   <span [class]="getRoleBadgeClass(u.rol)">
                     {{ getRoleLabel(u.rol) }}
                   </span>
                 </td>
-                <td class="px-4 py-2.5">
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">
                   <span *ngIf="u.especialidad" class="text-xs text-slate-600 font-semibold">
                     {{ u.especialidad }}
                   </span>
                   <span *ngIf="!u.especialidad" class="text-slate-400 italic text-[11px]">—</span>
                 </td>
-                <td class="font-mono text-xs text-slate-500 px-4 py-2.5">{{ u.fechaRegistro }}</td>
+                <td class="text-xs font-medium text-slate-800 px-4 py-2.5">{{ u.fechaRegistro }}</td>
                 <td class="text-center px-4 py-2.5">
                   <div class="flex items-center justify-center gap-1.5">
                     <!-- Edit User -->
@@ -108,13 +131,41 @@ import { UiService } from '../../core/services/ui.service';
                   </div>
                 </td>
               </tr>
-              <tr *ngIf="users().length === 0">
+              <tr *ngIf="filteredUsers().length === 0">
                 <td colspan="6" class="text-center py-6 text-slate-500 italic text-xs">
-                  No hay usuarios registrados en el sistema.
+                  No se encontraron usuarios que coincidan con la búsqueda.
                 </td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Pagination Controls -->
+        <div class="flex justify-between items-center bg-slate-50 border-t border-slate-200 px-6 py-3.5 text-xs select-none no-print">
+          <div class="text-slate-500 font-medium">
+            Mostrando <strong class="text-slate-700 font-bold">{{ getStartIndex() }}-{{ getEndIndex() }}</strong> de <strong class="text-slate-700 font-bold">{{ filteredUsers().length }}</strong> usuarios
+          </div>
+          <div class="flex gap-2">
+            <button 
+              type="button"
+              (click)="prevPage()"
+              [disabled]="currentPage() === 1"
+              class="px-3 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Anterior
+            </button>
+            <span class="px-3 py-1.5 font-bold text-slate-800 flex items-center">
+              Página {{ currentPage() }} de {{ totalPages() }}
+            </span>
+            <button 
+              type="button"
+              (click)="nextPage()"
+              [disabled]="currentPage() === totalPages()"
+              class="px-3 py-1.5 bg-white border border-slate-300 rounded text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Siguiente
+            </button>
+          </div>
         </div>
       </div>
 
@@ -147,12 +198,12 @@ import { UiService } from '../../core/services/ui.service';
               <input 
                 type="email" 
                 formControlName="correo"
-                placeholder="usuario@hospital.com"
-                class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-md text-xs focus:bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 text-slate-800 font-mono"
+                placeholder="usuario@gmail.com"
+                class="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-md text-xs focus:bg-white focus:outline-none focus:ring-1 focus:ring-sky-500 focus:border-sky-500 text-slate-800 font-medium"
               />
             </div>
 
-            <div>
+            <div class="col-span-1 md:col-span-2">
               <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                 Rol del Sistema *
               </label>
@@ -167,7 +218,7 @@ import { UiService } from '../../core/services/ui.service';
             </div>
 
             <!-- Dynamic Specialty Input with Datalist - visible/mandatory ONLY if role is doctor -->
-            <div *ngIf="showSpecialtySelect()">
+            <div *ngIf="showSpecialtySelect()" class="col-span-1 md:col-span-2">
               <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">
                 Especialidad Médica *
               </label>
@@ -444,6 +495,40 @@ export class UserManagementComponent implements OnInit {
   isEditMode = signal(false);
   editingUserId = signal<string | null>(null);
 
+  // Search & Pagination signals
+  searchFilter = signal('');
+  currentPage = signal(1);
+  pageSize = 10;
+
+  readonly filteredUsers = computed(() => {
+    const rawQuery = this.searchFilter();
+    const query = this.normalizeString(rawQuery).trim();
+    const allUsers = this.users();
+
+    return allUsers.filter(u => {
+      const nameNormalized = this.normalizeString(u.nombre);
+      const emailNormalized = this.normalizeString(u.correo);
+      const specialtyNormalized = this.normalizeString(u.especialidad || '');
+      const roleNormalized = this.normalizeString(this.getRoleLabel(u.rol));
+
+      return !query || 
+             nameNormalized.includes(query) || 
+             emailNormalized.includes(query) || 
+             specialtyNormalized.includes(query) || 
+             roleNormalized.includes(query);
+    });
+  });
+
+  readonly paginatedUsers = computed(() => {
+    const start = (this.currentPage() - 1) * this.pageSize;
+    const end = start + this.pageSize;
+    return this.filteredUsers().slice(start, end);
+  });
+
+  readonly totalPages = computed(() => {
+    return Math.ceil(this.filteredUsers().length / this.pageSize) || 1;
+  });
+
   readonly specialties = this.patientService.specialties;
   showSpecialtySelect = signal(false);
 
@@ -620,7 +705,49 @@ export class UserManagementComponent implements OnInit {
     this.isPasswordUnlocked.set(false);
     this.isPasswordSaved.set(false);
     this.passwordValidationErrorMessage.set(null);
+    this.currentPage.set(1);
     this.currentView.set('list');
+  }
+
+  onSearchChange(val: string): void {
+    this.searchFilter.set(val);
+    this.currentPage.set(1);
+  }
+
+  clearFilters(): void {
+    this.searchFilter.set('');
+    this.currentPage.set(1);
+  }
+
+  normalizeString(str: string): string {
+    if (!str) return '';
+    return str
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
+
+  nextPage(): void {
+    if (this.currentPage() < this.totalPages()) {
+      this.currentPage.set(this.currentPage() + 1);
+    }
+  }
+
+  prevPage(): void {
+    if (this.currentPage() > 1) {
+      this.currentPage.set(this.currentPage() - 1);
+    }
+  }
+
+  getStartIndex(): number {
+    if (this.filteredUsers().length === 0) return 0;
+    return (this.currentPage() - 1) * this.pageSize + 1;
+  }
+
+  getEndIndex(): number {
+    const end = this.currentPage() * this.pageSize;
+    const total = this.filteredUsers().length;
+    return end > total ? total : end;
   }
 
   deleteUser(u: SystemUser): void {

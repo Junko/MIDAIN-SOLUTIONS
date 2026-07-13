@@ -13,12 +13,39 @@ export class NotificationService {
   // Notifications list signal
   readonly notifications = signal<PacienteNotification[]>([]);
 
-  // Computed list of notifications filtered by user role
+  // Computed list of notifications filtered by user role and registration date
   readonly filteredNotifications = computed(() => {
     const user = this.authService.currentUser();
     if (!user) return [];
 
-    const list = this.notifications();
+    let list = this.notifications();
+
+    // Filter notifications based on user's registration date
+    if (user.fechaRegistro) {
+      const regParts = user.fechaRegistro.split('-');
+      if (regParts.length === 3) {
+        const regYear = parseInt(regParts[0], 10);
+        const regMonth = parseInt(regParts[1], 10) - 1;
+        const regDay = parseInt(regParts[2], 10);
+        const regDate = new Date(regYear, regMonth, regDay, 0, 0, 0);
+
+        list = list.filter(n => {
+          const parts = n.fecha.split(' ');
+          if (parts.length >= 1) {
+            const dateParts = parts[0].split('/');
+            if (dateParts.length === 3) {
+              const notifYear = parseInt(dateParts[2], 10);
+              const notifMonth = parseInt(dateParts[1], 10) - 1;
+              const notifDay = parseInt(dateParts[0], 10);
+              const notifDate = new Date(notifYear, notifMonth, notifDay, 0, 0, 0);
+              return notifDate.getTime() >= regDate.getTime();
+            }
+          }
+          return true;
+        });
+      }
+    }
+
     if (user.rol === 'doctor') {
       // Doctor only sees admin/superadmin actions (non-doctor authors)
       return list.filter(n => !n.usuario.startsWith('El doctor'));
